@@ -59,6 +59,18 @@ function writeJsonStore(store) {
   fs.writeFileSync(STORE_PATH, JSON.stringify(store, null, 2), 'utf8');
 }
 
+function getSafeMongoErrorDetails(error) {
+  const message = String(error?.message || 'Unknown MongoDB error.')
+    .replace(/mongodb(?:\+srv)?:\/\/[^\s"'<>]+/gi, 'mongodb://[redacted]')
+    .slice(0, 500);
+  return {
+    name: error?.name || 'Error',
+    code: error?.code || undefined,
+    codeName: error?.codeName || undefined,
+    message,
+  };
+}
+
 function stripMongo(doc) {
   if (!doc) return null;
   const obj = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc };
@@ -94,7 +106,9 @@ async function initDatabase() {
     process.env.MONGO_URI ||
     (process.env.VERCEL === '1' ? '' : 'mongodb://127.0.0.1:27017/traditional_craft_directory');
   if (!uri) {
-    throw new Error('MONGO_URI must be configured for Vercel deployments.');
+    const error = new Error('MONGO_URI must be configured for Vercel deployments.');
+    error.status = 503;
+    throw error;
   }
   try {
     await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
@@ -103,7 +117,12 @@ async function initDatabase() {
     console.log('Database mode: MongoDB connected');
   } catch (err) {
     if (process.env.VERCEL === '1') {
-      throw new Error('MongoDB connection failed. Check the Vercel MONGO_URI configuration.');
+      console.error('[MongoDB initialization failed]', getSafeMongoErrorDetails(err));
+      const error = new Error(
+        'MongoDB initialization failed. Check the Vercel MONGO_URI, Atlas network access, and database logs.'
+      );
+      error.status = 503;
+      throw error;
     }
     mode = 'json-file';
     ensureDataFile();

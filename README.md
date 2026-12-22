@@ -35,7 +35,7 @@ Before deploying, create a MongoDB Atlas database and a Vercel Blob store. Add t
 - `JWT_SECRET` — a long, unique secret used to sign authentication tokens.
 - `BLOB_READ_WRITE_TOKEN` — the read/write token for the Vercel Blob store.
 
-Do not use the local JSON database or local uploads for production; serverless filesystem changes are not persistent. Artwork uploads are stored in Vercel Blob and are limited to 4 MiB on Vercel.
+Do not use the local JSON database or local uploads for production; serverless filesystem changes are not persistent. Artwork uploads are stored in Vercel Blob and are limited to 4 MiB on Vercel. MongoDB Atlas must also allow traffic from the Vercel function. Vercel static outbound IPs require Pro or Enterprise; on Hobby, use a secure network setup appropriate for your plan rather than relying on a fixed function IP.
 
 With the Vercel CLI installed and authenticated, link the repository and deploy:
 
