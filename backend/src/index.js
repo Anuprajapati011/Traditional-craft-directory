@@ -41,12 +41,15 @@ const { signToken, optionalAuth, requireAuth, requireAdmin } = require('./auth')
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
+const isVercel = process.env.VERCEL === '1';
 
 // Uploads directory for artwork images
 const UPLOADS_DIR = path.join(__dirname, '..', 'uploads');
-if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+if (!isVercel && !fs.existsSync(UPLOADS_DIR)) {
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+}
 
-const storage = multer.diskStorage({
+const diskStorage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, UPLOADS_DIR),
   filename: (_req, file, cb) => {
     const ext = path.extname(file.originalname || '').toLowerCase() || '.png';
@@ -56,8 +59,8 @@ const storage = multer.diskStorage({
 });
 
 const upload = multer({
-  storage,
-  limits: { fileSize: 5 * 1024 * 1024 },
+  storage: isVercel ? multer.memoryStorage() : diskStorage,
+  limits: { fileSize: isVercel ? 4 * 1024 * 1024 : 5 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     if (file.mimetype && file.mimetype.startsWith('image/')) {
       cb(null, true);
@@ -74,7 +77,20 @@ app.use(
   })
 );
 app.use(express.json({ limit: '5mb' }));
-app.use('/uploads', express.static(UPLOADS_DIR));
+if (!isVercel) app.use('/uploads', express.static(UPLOADS_DIR));
+
+let databaseInitialization;
+function ensureDatabaseInitialized() {
+  if (!databaseInitialization) databaseInitialization = initDatabase();
+  return databaseInitialization;
+}
+
+app.use((req, res, next) => {
+  ensureDatabaseInitialized().then(
+    () => next(),
+    next
+  );
+});
 
 function sanitizeUser(user) {
   if (!user) return null;
@@ -256,12 +272,24 @@ app.get('/api/auth/me', requireAuth, async (req, res, next) => {
 // =========================================================================
 // FILE UPLOADS (Artwork Images)
 // =========================================================================
-app.post('/api/uploads', upload.single('image'), (req, res) => {
+app.post('/api/uploads', upload.single('image'), async (req, res, next) => {
   if (!req.file) {
     return res.status(400).json({ message: 'Please attach an image file under field "image".' });
   }
-  const url = `/uploads/${req.file.filename}`;
-  res.status(201).json({ url, filename: req.file.filename });
+  try {
+    if (isVercel) {
+      const { put } = await import('@vercel/blob');
+      const blob = await put(req.file.filename, req.file.buffer, {
+        access: 'public',
+        contentType: req.file.mimetype,
+      });
+      return res.status(201).json({ url: blob.url, filename: req.file.filename });
+    }
+    const url = `/uploads/${req.file.filename}`;
+    return res.status(201).json({ url, filename: req.file.filename });
+  } catch (err) {
+    return next(err);
+  }
 });
 
 // =========================================================================
@@ -854,14 +882,18 @@ app.use((err, _req, res, _next) => {
 });
 
 async function startServer() {
-  await initDatabase();
+  await ensureDatabaseInitialized();
   app.listen(PORT, () => {
     console.log(`Traditional Craft Directory API running at http://localhost:${PORT}`);
     console.log(`Health endpoint: http://localhost:${PORT}/api/health`);
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+if (require.main === module) {
+  startServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}
+
+module.exports = app;

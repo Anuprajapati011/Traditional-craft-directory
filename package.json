@@ -3,6 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "description": "The Traditional Craft Directory — Full-stack web application organized into frontend/ (React + Vite) and backend/ (Node.js + Express + MongoDB/JSON store).",
+  "engines": {
+    "node": "20.x"
+  },
   "scripts": {
     "dev": "npm --prefix frontend run dev",
     "build": "npm --prefix frontend run build",
@@ -13,5 +16,15 @@
     "backend:seed": "npm --prefix backend run seed",
     "backend:install": "npm --prefix backend install",
     "install:all": "npm --prefix frontend install && npm --prefix backend install"
+  },
+  "dependencies": {
+    "@vercel/blob": "^1.1.1",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.24.15",
+    "multer": "^2.5.0"
   }
 }

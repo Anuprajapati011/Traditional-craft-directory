@@ -90,13 +90,21 @@ async function seedMongoIfEmpty() {
 }
 
 async function initDatabase() {
-  const uri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/traditional_craft_directory';
+  const uri =
+    process.env.MONGO_URI ||
+    (process.env.VERCEL === '1' ? '' : 'mongodb://127.0.0.1:27017/traditional_craft_directory');
+  if (!uri) {
+    throw new Error('MONGO_URI must be configured for Vercel deployments.');
+  }
   try {
     await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
     mode = 'mongodb';
     await seedMongoIfEmpty();
     console.log('Database mode: MongoDB connected');
   } catch (err) {
+    if (process.env.VERCEL === '1') {
+      throw new Error('MongoDB connection failed. Check the Vercel MONGO_URI configuration.');
+    }
     mode = 'json-file';
     ensureDataFile();
     console.log(

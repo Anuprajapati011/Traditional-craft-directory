@@ -1,6 +1,9 @@
 const jwt = require('jsonwebtoken');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'tcd-dev-jwt-secret-key-2026-heritage-india';
+if (process.env.VERCEL === '1' && !process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET must be configured for Vercel deployments.');
+}
 const JWT_EXPIRES_IN = '7d';
 
 function signToken(user) {

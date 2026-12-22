@@ -25,6 +25,28 @@ A complete full-stack web application (**React + Vite + Tailwind CSS** frontend 
 
 ## Setup & Run Instructions
 
+### Deploy to Vercel
+
+The repository is configured as a Vercel monorepo: Vercel builds the Vite frontend and serves the Express API as a serverless function. Set the project root to the repository root.
+
+Before deploying, create a MongoDB Atlas database and a Vercel Blob store. Add these environment variables to the Vercel project for both Preview and Production:
+
+- `MONGO_URI` — MongoDB Atlas connection string.
+- `JWT_SECRET` — a long, unique secret used to sign authentication tokens.
+- `BLOB_READ_WRITE_TOKEN` — the read/write token for the Vercel Blob store.
+
+Do not use the local JSON database or local uploads for production; serverless filesystem changes are not persistent. Artwork uploads are stored in Vercel Blob and are limited to 4 MiB on Vercel.
+
+With the Vercel CLI installed and authenticated, link the repository and deploy:
+
+```powershell
+npx vercel login
+npx vercel link
+npx vercel --prod
+```
+
+The Vercel project must have the three variables above configured before production traffic is served.
+
 ### 1. Install dependencies (first time only)
 
 ```powershell
